@@ -30,8 +30,9 @@ from PbPb_bins import (bin_averages, FRAGS, FIG9_PANELS, BAND_HANDLE, style_pane
 FLUX = os.environ.get("FLUX", "")
 FLUX_NAME = {"Starlight": "STARlight"}.get(FLUX, FLUX)   # name shown in the figures
 SUFFIX = f"_{FLUX}" if FLUX else ""
-INCLUSIVE = f"output/An0n{SUFFIX}"
-DIFFRACTIVE = f"input/diffractive/0n0n{SUFFIX}"
+# INCLUSIVE_DIR, DIFFRACTIVE_DIR, PROTON_EDGE_DIR: other folders with the same layout
+INCLUSIVE = os.environ.get("INCLUSIVE_DIR", f"output/An0n{SUFFIX}")
+DIFFRACTIVE = os.environ.get("DIFFRACTIVE_DIR", f"input/diffractive/0n0n{SUFFIX}")
 
 alphae = 1 / 137
 mc = 1.5
@@ -45,7 +46,7 @@ Nc = 3
 # input/diffractive/0n0n<SUFFIX>_proton_edge/). EDGE_FACTOR = (sigma0/2) int_{b>b_max} [A T_A]^2 d^2b,
 # as nuclear_edge_factor(32) in diffractive-D0-UPC/plotting_scripts/D0.py. NUCLEAR_EDGE=0 switches it off.
 NUCLEAR_EDGE = os.environ.get("NUCLEAR_EDGE", "1") == "1"
-PROTON_EDGE = f"input/diffractive/0n0n{SUFFIX}_proton_edge"
+PROTON_EDGE = os.environ.get("PROTON_EDGE_DIR", f"input/diffractive/0n0n{SUFFIX}_proton_edge")
 EDGE_FACTOR = 10.21
 SIGMA0_MB = 16.36   # sigma0/2 of the proton dipole fit
 
@@ -55,15 +56,17 @@ def proton_edge(process, frag, mu_f, mu_r):
     if not NUCLEAR_EDGE:
         return {}
     out = {}
-    pattern = f"{PROTON_EDGE}/factor_{mu_f}/{frag}/D0_proton_baseline_{process}_{frag}_0n0n_y*.dat"
+    folder = run_dir(PROTON_EDGE, f"{PROTON_EDGE}/factor_1.0", process, frag, mu_f, mu_r, edge=True)
+    pattern = f"{folder}/{frag}/D0_proton_baseline_{process}_{frag}_0n0n_y*.dat"
     for filename in sorted(glob.glob(pattern)):
         points = {}
+        inc = has_alphas(filename)
         with open(filename) as f:
             for line in f:
                 if line.strip() and not line.startswith("#"):
                     pt, raw = (float(v) for v in line.split())
                     # diffractive_prefactor has no area: the proton gets sigma0/2 in mb (no GEVSQR_TO_MB)
-                    points[pt] = EDGE_FACTOR * raw * diffractive_prefactor(process, pt, mu_r) * SIGMA0_MB \
+                    points[pt] = EDGE_FACTOR * raw * diffractive_prefactor(process, pt, mu_r, inc) * SIGMA0_MB \
                                  * (2 * math.pi) * pt
         out[read_rapidity(filename)] = points
     return out
@@ -98,10 +101,21 @@ def flux_convention_factor(filename):
     return 1.0 / math.sqrt(2.0)
 
 
-def diffractive_prefactor(process, pt, mu_r):
+def has_alphas(filename):
+    # True if the file already includes alpha_s(mu_R) (diffractive-D0-UPC runs with the charm-quark m_T)
+    with open(filename) as f:
+        for line in f:
+            if not line.startswith("#"):
+                return False
+            if "includes alpha_s" in line:
+                return True
+    return False
+
+
+def diffractive_prefactor(process, pt, mu_r, alphas_in_file=False):
     if process == "exclusive":
         return alphae * Nc * e_c**2 / (2 * math.pi**2)
-    alphas = alphas_run(mu_r * math.sqrt(pt**2 + mc**2))
+    alphas = 1.0 if alphas_in_file else alphas_run(mu_r * math.sqrt(pt**2 + mc**2))
     return alphas * alphae * e_c**2 * (Nc**2 - 1) / (8 * math.pi**4)
 
 
@@ -111,18 +125,33 @@ def scale_dir(base, kind, frag, mu_f):
     return f"{base}/scale_variation/{frag}/factor_{mu_f}"
 
 
+def run_dir(base, central, process, frag, mu_f, mu_r, edge=False):
+    # Folder of the (mu_F, mu_R) diffractive run: the mu_F folder, or factor_<f>_mur_<r> if mu_R differs
+    # (the exclusive part has no alpha_s). Old runs only have mu_F folders; then alpha_s(mu_R) is applied here.
+    f_dir = (central if mu_f == 1.0 else f"{base}/factor_{mu_f}") if edge else scale_dir(base, process, frag, mu_f)
+    if process == "exclusive" or mu_r == mu_f:
+        return f_dir
+    r_dir = f"{base}/factor_{mu_f}_mur_{mu_r}" if edge else f"{base}/scale_variation/{frag}/factor_{mu_f}_mur_{mu_r}"
+    if os.path.isdir(r_dir):
+        return r_dir
+    if any(has_alphas(f) for f in glob.glob(f"{f_dir}/**/*.dat", recursive=True)[:1]):
+        raise SystemExit(f"{r_dir} is missing: copy the run_scale_variation.sh runs of diffractive-D0-UPC.")
+    return f_dir
+
+
 def load_diffractive(frag, mu_f, mu_r):
     # exclusive + diffractive parts. Returns {y: [(pT, cross section), ...]} in mb/GeV.
     total = {}
     for process in ("exclusive", "diffractive"):
-        pattern = f"{scale_dir(DIFFRACTIVE, process, frag, mu_f)}/D0_{process}_{frag}_0n0n_Pb*_y*.dat"   # "_Pb_STARLIGHT_y" for the STARlight flux
+        pattern = f"{run_dir(DIFFRACTIVE, None, process, frag, mu_f, mu_r)}/D0_{process}_{frag}_0n0n_Pb*_y*.dat"   # "_Pb_STARLIGHT_y" for the STARlight flux
         edge = proton_edge(process, frag, mu_f, mu_r)
         for filename in sorted(glob.glob(pattern)):
             y = read_rapidity(filename)
             flux_factor = flux_convention_factor(filename)
+            inc = has_alphas(filename)
             b_list, pt_list, dsigma_list = read_data_file(filename)
             for pt, pairs in group_by_pt(b_list, pt_list, dsigma_list).items():
-                value = (2 * math.pi) * integrate_over_b(pairs) * diffractive_prefactor(process, pt, mu_r) \
+                value = (2 * math.pi) * integrate_over_b(pairs) * diffractive_prefactor(process, pt, mu_r, inc) \
                         * (2 * math.pi) * pt * GEVSQR_TO_MB * flux_factor
                 total.setdefault(y, {}).setdefault(pt, 0.0)
                 total[y][pt] += value + edge.get(y, {}).get(pt, 0.0)
@@ -156,7 +185,7 @@ CURVES = [
 
 
 def draw(frag, filename, cms):
-    label = {"KniehlKramer": "Kniehl-Kramer"}.get(frag, FRAGS[frag][0]) + " FF"
+    label = {"KniehlKramer": "Kniehl--Kramer"}.get(frag, FRAGS[frag][0]) + " FF"
     fig, axes = plt.subplots(2, 2, figsize=(16, 11.34), sharex=True)
     print(f"{label}: diffractive (0n0n) / inclusive (An0n), central scale")
 
@@ -185,7 +214,7 @@ def draw(frag, filename, cms):
     handles = [Line2D([0], [0], color=color, linestyle=linestyle, lw=3, label=name)
                for name, color, linestyle in CURVES]
     # the band of the difference also has the mu_R variation of the diffractive part (alpha_s)
-    handles.append(Patch(facecolor="0.3", alpha=0.25, edgecolor="none", label=r"$\mu_F, \mu_R \in [0.5, 2]\, m_T^D$"))
+    handles.append(Patch(facecolor="0.3", alpha=0.25, edgecolor="none", label=r"$\mu_F, \mu_R \in [0.5, 2]\, m_T$"))
     handles.append(Line2D([0], [0], color="black", marker="o", linestyle="none", markersize=9, label="CMS"))
     finish(fig, axes, handles, filename, labelspacing=0.5, legend_top=0.81 if FLUX else 0.93)
 

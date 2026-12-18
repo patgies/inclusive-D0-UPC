@@ -7,6 +7,7 @@
 #include "hymnd_grid.hpp"
 #include "kk_grid.hpp"
 #include "bcfy_grid.hpp"
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <sstream>
@@ -84,9 +85,10 @@ int main(int argc, char* argv[])
 
     double mt0 = sqrt(param.pD0*param.pD0 + param.m2);
 
+    // Fragmentation scale Q = SCALE_FACTOR * m_T of the charm quark, pc = pD0/z_h; at least the charm mass
     double scale_factor = getenv("SCALE_FACTOR") ? StrToReal(getenv("SCALE_FACTOR")) : 1.0;
-    double frag_scale = scale_factor * mt0;
-    if (frag_scale < param.m) frag_scale = param.m;
+    const double m = param.m, m2 = param.m2;
+    auto frag_scale = [=](double z_h) { return std::max(m, scale_factor * sqrt(pD0*pD0/(z_h*z_h) + m2)); };
 
     string hymnD_file = getenv("HYMND_FILE")
         ? getenv("HYMND_FILE")
@@ -131,14 +133,14 @@ int main(int argc, char* argv[])
     cout << "# fragmentation : ";
     switch (param.frag_type) {
         case FragmentationType::KniehlKramer:
-            cout << "Kniehl & Kramer, evolved (scale=" << scale_factor << "*mt0=" << frag_scale << ")";
+            cout << "Kniehl & Kramer, evolved (Q=" << scale_factor << "*m_T of the charm quark)";
             break;
         case FragmentationType::HymnD:
-            cout << "HymnD (" << hymnD_file << ", member 0, Q=" << scale_factor << "*mt0=" << frag_scale << ")";
+            cout << "HymnD (" << hymnD_file << ", Q=" << scale_factor << "*m_T of the charm quark)";
             break;
         case FragmentationType::BCFY:
         default:
-            cout << "BCFY (r=" << param.r << "), evolved (scale=" << scale_factor << "*mt0=" << frag_scale << ")";
+            cout << "BCFY (r=" << param.r << "), evolved (Q=" << scale_factor << "*m_T of the charm quark)";
             break;
     }
     cout << endl;

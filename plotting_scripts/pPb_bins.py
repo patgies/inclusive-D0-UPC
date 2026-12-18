@@ -15,7 +15,7 @@ from cross_section import load_proton_results
 import cms_comparison   # moves to the repo root and sets the plot style
 from PbPb_bins import draw, FRAGS, SCALE_FACTORS, NARROW_PANELS
 
-OUTPUT = "output/pPb"
+OUTPUT = os.environ.get("PPB_BASE", "output/pPb")   # PPB_BASE: other folder with the same layout
 
 
 load_pPb = load_proton_results   # proton normalization sigma0/2 = 16.36 mb
@@ -38,7 +38,7 @@ def main():
     if not frag_runs:
         sys.exit(f"No results in {OUTPUT}/central_values/ -- run TARGET=pA run_scripts/run_proton.sh first.")
     draw(NARROW_PANELS, "plots/D0_incl_bins_pPb.pdf", frag_runs=frag_runs, sublabel=None,
-         second_panel_text="Inclusive p-Pb")
+         second_panel_text="Inclusive p--Pb")
 
 
 if __name__ == "__main__":

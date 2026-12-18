@@ -58,7 +58,7 @@ for y in $Y_VALS; do
 		echo "# proton target, ${FRAG_TYPE} fragmentation"
 		echo "# generated      : $(date '+%Y-%m-%d %H:%M:%S %Z')"
 		echo "# flux_model     : ${FLUX_MODEL}"
-		echo "# scale_factor   : ${SCALE_FACTOR} (fragmentation scale Q = SCALE_FACTOR * m_T)"
+		echo "# scale_factor   : ${SCALE_FACTOR} (fragmentation scale Q = SCALE_FACTOR * m_T, m_T of the charm quark)"
 		echo "# calls          : ${CALLS} (VEGAS calls per point)"
 		echo "# dipole x       : ${X_MODE}"
 		echo "# dipole file    : ${DIPOLE_FILE}"

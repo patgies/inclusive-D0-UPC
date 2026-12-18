@@ -59,7 +59,7 @@ Dipoles (MVe, from [rcbkdipole](https://github.com/hejajama/rcbkdipole)):
 - `FLUX_MODEL`: `EFF` (default, [arXiv:2404.09731](https://arxiv.org/abs/2404.09731)), `PL`, `WS`, or `TABLE` with `FLUX_FILE=<file>` (columns `z_gamma  f(z_gamma)`)
 - `TARGET`: `AA` (Pb+Pb, 5.36 TeV, default) or `pA` (p+Pb, 8.16 TeV)
 - `FRAG_TYPE`: `KniehlKramer` (default, [hep-ph/0607306](https://arxiv.org/abs/hep-ph/0607306)), `BCFY`, `HymnD` ([arXiv:2609.10327](https://arxiv.org/abs/2609.10327))
-- `SCALE_FACTOR`: fragmentation scale `Q = SCALE_FACTOR * mT`
+- `SCALE_FACTOR`: fragmentation scale `Q = SCALE_FACTOR * mT`, with `mT = sqrt(pc² + m²)` of the charm quark (`pc = pD0/z_h`)
 - `X_MODE`: `charm` (default) evaluates the dipole at the `x` of the charm quark, as in arXiv:2503.16108. `fixed` uses the `x` of `z_h = 1`, which is about 5 times faster, for quick tests.
 
 `BCFY` and `KniehlKramer` are evolved with [eko](https://github.com/NNPDF/eko) in [EKO-FF](https://github.com/patgies/EKO-FF). The two parts of `BCFY` (direct D0 and D*0 → D0) are normalized with the weights 0.168 and 0.39 (Cacciari and Nason, JHEP 09 (2003) 006).

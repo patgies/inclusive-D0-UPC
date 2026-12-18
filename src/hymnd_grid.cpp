@@ -1,4 +1,5 @@
 #include "hymnd_grid.hpp"
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -32,7 +33,7 @@ struct QGridBlock {
 }
 
 std::unique_ptr<Interpolator> MakeHymnDZInterpolator(
-    const std::string& member_file, int pdg_flavor, double Q)
+    const std::string& member_file, int pdg_flavor, const std::function<double(double)>& Q_of_z)
 {
     std::ifstream in(member_file);
     if (!in) throw std::runtime_error("MakeHymnDZInterpolator: cannot open " + member_file);
@@ -86,30 +87,33 @@ std::unique_ptr<Interpolator> MakeHymnDZInterpolator(
     if (blocks.empty())
         throw std::runtime_error("MakeHymnDZInterpolator: no Q subgrids found in " + member_file);
 
-    double q_clamped = Q;
-    if (q_clamped < blocks.front().qgrid.front()) q_clamped = blocks.front().qgrid.front();
-    if (q_clamped > blocks.back().qgrid.back()) q_clamped = blocks.back().qgrid.back();
+    // all subgrids must share the z grid
+    const std::vector<double>& xgrid = blocks.front().xgrid;
+    for (const auto& block : blocks)
+        if (block.xgrid != xgrid)
+            throw std::runtime_error("MakeHymnDZInterpolator: subgrids with different z grids in " + member_file);
 
-    for (const auto& block : blocks) {
-        const std::vector<double>& qgrid = block.qgrid;
-        if (q_clamped < qgrid.front() || q_clamped > qgrid.back()) continue;
+    // D(z, Q(z)) at the z nodes, linear in Q; Q clamped to the grid
+    const double q_min = blocks.front().qgrid.front(), q_max = blocks.back().qgrid.back();
+    std::vector<double> zvals(xgrid.size()), dvals(xgrid.size());
+    for (size_t ix = 0; ix < xgrid.size(); ix++) {
+        double q = std::min(std::max(Q_of_z(xgrid[ix]), q_min), q_max);
+        const QGridBlock* block = nullptr;
+        for (const auto& b : blocks)
+            if (q >= b.qgrid.front() && q <= b.qgrid.back()) { block = &b; break; }
+        if (!block)
+            throw std::runtime_error("MakeHymnDZInterpolator: Q not found in any subgrid in " + member_file);
 
-        size_t nx = block.xgrid.size();
+        const std::vector<double>& qgrid = block->qgrid;
         size_t iq_hi = 1;
-        while (iq_hi < qgrid.size() - 1 && qgrid[iq_hi] < q_clamped) iq_hi++;
+        while (iq_hi < qgrid.size() - 1 && qgrid[iq_hi] < q) iq_hi++;
         size_t iq_lo = iq_hi - 1;
         double q_lo = qgrid[iq_lo], q_hi = qgrid[iq_hi];
-        double t = (q_hi > q_lo) ? (q_clamped - q_lo) / (q_hi - q_lo) : 0.0;
+        double t = (q_hi > q_lo) ? (q - q_lo) / (q_hi - q_lo) : 0.0;
 
-        std::vector<double> zvals(nx), dvals(nx);
-        for (size_t ix = 0; ix < nx; ix++) {
-            double xf = block.values[ix][iq_lo] * (1.0 - t) + block.values[ix][iq_hi] * t;
-            zvals[ix] = block.xgrid[ix];
-            dvals[ix] = xf / zvals[ix];
-        }
-
-        return std::unique_ptr<Interpolator>(new Interpolator(zvals, dvals));
+        double xf = block->values[ix][iq_lo] * (1.0 - t) + block->values[ix][iq_hi] * t;
+        zvals[ix] = xgrid[ix];
+        dvals[ix] = xf / zvals[ix];
     }
-
-    throw std::runtime_error("MakeHymnDZInterpolator: clamped Q not found in any subgrid in " + member_file);
+    return std::unique_ptr<Interpolator>(new Interpolator(zvals, dvals));
 }

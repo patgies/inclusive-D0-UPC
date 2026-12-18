@@ -40,7 +40,7 @@ FRAGS = {
 }
 SCALE_FACTORS = ["0.5", "2.0"]
 # legend entry of the scale-variation bands (as in diffractive-D0-UPC)
-BAND_HANDLE = Patch(facecolor="0.3", alpha=0.25, edgecolor="none", label=r"$\mu_F \in [0.5, 2]\, m_T^D$")
+BAND_HANDLE = Patch(facecolor="0.3", alpha=0.25, edgecolor="none", label=r"$\mu_F \in [0.5, 2]\, m_T$")
 
 # Panels (pT bin, y bin edges, CMS data set) of the two figures.
 # Fig. 9 of arXiv:2606.05469: the CMS bins. "HEPData": 0nXn + Xn0n, one y bin for 2 < pT < 5 GeV.
@@ -189,7 +189,7 @@ def finish(fig, axes, handles, filename, legend_title=None, labelspacing=0.55, l
     print(f"Saved: {filename}")
 
 
-def draw(panels, filename, cms=None, frag_runs=None, sublabel=PANEL_LABEL, second_panel_text="Inclusive Pb-Pb"):
+def draw(panels, filename, cms=None, frag_runs=None, sublabel=PANEL_LABEL, second_panel_text="Inclusive Pb--Pb"):
     # frag_runs: {frag: [central results, scale variations...]}. Default: the Pb+Pb results.
     if frag_runs is None:
         frag_runs = {}

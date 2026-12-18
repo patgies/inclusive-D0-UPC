@@ -10,7 +10,7 @@
 # Fragmentation
 : "${FRAG_TYPE:=KniehlKramer}"     # BCFY | KniehlKramer | HymnD
 : "${HYMND_FILE:=input/HymnD/prompt-D0-1-109_0000.dat}"   # central HymnD member
-: "${SCALE_FACTOR:=1.0}"           # fragmentation scale Q = SCALE_FACTOR * m_T
+: "${SCALE_FACTOR:=1.0}"           # fragmentation scale Q = SCALE_FACTOR * m_T, m_T of the charm quark (pc = pD0/z_h)
 : "${SCALE_FACTORS:=0.5 1.0 2.0}"  # scale factors of run_scale_variation.sh
 
 # Kinematic grid

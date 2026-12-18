@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the calculation with the fragmentation scale Q = factor * m_T, for each factor in SCALE_FACTORS.
+# Runs the calculation with the fragmentation scale Q = factor * m_T (charm quark), for each factor in SCALE_FACTORS.
 # Pb+Pb (run_nucleus.sh), in output/<CHANNEL>/scale_variation/<FRAG>/factor_<factor>/:
 #   FRAG_TYPE=HymnD SCALE_FACTORS="0.25 4.0" ./run_scripts/run_scale_variation.sh
 # p+Pb (run_proton.sh), in output/pPb/scale_variation/<FRAG>/factor_<factor>/:
