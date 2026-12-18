@@ -188,11 +188,14 @@ def draw(frag, filename, cms):
     label = {"KniehlKramer": "Kniehl--Kramer"}.get(frag, FRAGS[frag][0]) + " FF"
     fig, axes = plt.subplots(2, 2, figsize=(16, 11.34), sharex=True)
     print(f"{label}: diffractive (0n0n) / inclusive (An0n), central scale")
+    table = []
 
     for ax, (pt_lo, pt_hi, y_edges, source) in zip(axes.flat, FIG9_PANELS):
         rows = cms_rows(cms, source, pt_lo, pt_hi)
         factor = CMS_PHOTON_DIRECTIONS if rows else 1
         incl, diff, sub = ([factor * v for v in curve] for curve in bands(frag, pt_lo, pt_hi, y_edges))
+        for i, (y_lo, y_hi) in enumerate(zip(y_edges[:-1], y_edges[1:])):
+            table.append((pt_lo, pt_hi, y_lo, y_hi) + tuple(v[i] for v in sub))
         for (central, low, high), (_, color, linestyle) in zip((incl, sub), CURVES):
             # one horizontal line per y bin, without the vertical lines joining the bins
             ax.hlines(central, y_edges[:-1], y_edges[1:], color=color, linestyle=linestyle, lw=3)
@@ -217,6 +220,29 @@ def draw(frag, filename, cms):
     handles.append(Patch(facecolor="0.3", alpha=0.25, edgecolor="none", label=r"$\mu_F, \mu_R \in [0.5, 2]\, m_T$"))
     handles.append(Line2D([0], [0], color="black", marker="o", linestyle="none", markersize=9, label="CMS"))
     finish(fig, axes, handles, filename, labelspacing=0.5, legend_top=0.81 if FLUX else 0.93)
+    return table
+
+
+def write_table(frag, table):
+    # the curves of the plot, as plotted, in tables/D0_incl_corrected_<frag><SUFFIX>.dat
+    lines = [
+        "# D0 photoproduction in Pb+Pb UPCs at sqrt(s_NN) = 5.36 TeV, CGC, (D0 + D0bar)/2",
+        f"# fragmentation function {frag}, photon flux {FLUX_NAME if FLUX else 'EFF (arXiv:2404.09731)'}",
+        "# d2sigma/dydpT averaged over the pT and y bin, in mb/GeV, in the bins of the CMS data",
+        "# Xn0n: inclusive An0n minus coherent diffractive (0n0n).",
+        "# factor 2: Xn0n + 0nXn (0nXn reflected in y) as the CMS data; the values below include it",
+        "# band: min and max over mu_F, mu_R in [0.5, 2] m_T (mu_R only in the diffractive part)",
+        "# pT_low pT_high y_low y_high  Xn0n  Xn0n_min  Xn0n_max",
+    ]
+    if frag == "KniehlKramer" and not FLUX:
+        lines.insert(1, "# Fig. 11 (dashed curves, Xn0n) of arXiv:2611.29527")
+    for row in table:
+        lines.append("  ".join(f"{v:5.1f}" for v in row[:4]) + "  " + "  ".join(f"{v:.4e}" for v in row[4:]))
+    os.makedirs("tables", exist_ok=True)
+    filename = f"tables/D0_incl_corrected_{frag}{SUFFIX}.dat"
+    with open(filename, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"Saved: {filename}")
 
 
 def main():
@@ -227,7 +253,7 @@ def main():
     for frag in ([only] if only else FRAGS):
         if not glob.glob(f"{DIFFRACTIVE}/central_values/{frag}/*.dat"):
             continue
-        draw(frag, f"plots/D0_incl_corrected_{frag}{SUFFIX}.pdf", cms)
+        write_table(frag, draw(frag, f"plots/D0_incl_corrected_{frag}{SUFFIX}.pdf", cms))
 
 
 if __name__ == "__main__":
